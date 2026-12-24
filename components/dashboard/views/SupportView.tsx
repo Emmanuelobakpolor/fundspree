@@ -63,7 +63,7 @@ export default function SupportView() {
       {/* Quick contact */}
       <div className="grid grid-cols-2 gap-3">
         {[
-          { icon: MessageCircle, label: 'Live Chat', sub: 'Instant response', action: () => window.open('https://wa.me/2341234567890', '_blank') },
+          { icon: MessageCircle, label: 'Live Chat', sub: 'Instant response', action: () => window.open('https://wa.me/17088137749', '_blank') },
           { icon: Tag, label: 'Submit Ticket', sub: '24–48h response', action: () => {} },
         ].map(({ icon: Icon, label, sub, action }, i) => (
           <motion.button
