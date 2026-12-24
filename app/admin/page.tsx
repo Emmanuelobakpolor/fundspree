@@ -115,11 +115,14 @@ const TIER_COLORS = {
 const METHOD_COLORS = { btc: '#f7931a', usdt: '#26a17b', eth: '#627eea' } as const;
 
 const STATUS_COLORS: Record<string, string> = {
-  pending:   'bg-amber-100 text-amber-700',
-  confirmed: 'bg-green-100 text-green-700',
-  approved:  'bg-green-100 text-green-700',
-  rejected:  'bg-red-100 text-red-700',
-  active:    'bg-blue-100 text-blue-700',
+  pending:    'bg-amber-100 text-amber-700',
+  processing: 'bg-blue-100 text-blue-700',
+  confirmed:  'bg-green-100 text-green-700',
+  approved:   'bg-green-100 text-green-700',
+  completed:  'bg-green-100 text-green-700',
+  rejected:   'bg-red-100 text-red-700',
+  failed:     'bg-red-100 text-red-700',
+  active:     'bg-blue-100 text-blue-700',
 };
 
 const NAV_ITEMS = [
@@ -290,6 +293,21 @@ export default function AdminPage() {
       await apiPost(`/api/loans/admin/loans/${id}/action/`, { action });
       setLoans(prev => prev.map(l =>
         l.id === id ? { ...l, status: action === 'approve' ? 'approved' : 'rejected' } : l
+      ));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // ── Withdrawal actions ───────────────────────────────────────────────────────
+  const handleWithdrawalAction = async (id: number, action: 'approve' | 'reject') => {
+    setActionLoading(`withdrawal-${id}`);
+    try {
+      const updated = await apiPost(`/api/withdrawals/admin/${id}/action/`, { action });
+      setWithdrawals(prev => prev.map(w =>
+        w.id === id
+          ? { ...w, status: updated.status, processed_at: updated.processed_at }
+          : w
       ));
     } finally {
       setActionLoading(null);
@@ -1040,7 +1058,7 @@ export default function AdminPage() {
     const filtered = withdrawals.filter(w => {
       if (withdrawalFilter === 'all') return true;
       if (withdrawalFilter === 'pending') return w.status === 'pending' || w.status === 'processing';
-      return w.status === 'completed';
+      return w.status === 'completed' || w.status === 'failed';
     });
 
     const totalAmount = withdrawals.reduce((s, w) => s + parseFloat(w.amount || '0'), 0);
@@ -1124,10 +1142,39 @@ export default function AdminPage() {
                       </p>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="text-lg font-black text-red-500">-${parseFloat(w.amount).toFixed(2)}</p>
+                      <p className="text-lg font-black text-red-500">-${parseFloat(w.amount).toFixed(2)} {w.crypto}</p>
                       <p className="text-xs text-gray-400">{w.crypto}</p>
                     </div>
                   </div>
+
+                  {/* Approve / Reject actions */}
+                  {(w.status === 'pending' || w.status === 'processing') ? (
+                    <div className="mt-4 flex gap-2 pt-3 border-t border-gray-100 dark:border-white/10">
+                      <button
+                        onClick={() => handleWithdrawalAction(w.id, 'approve')}
+                        disabled={actionLoading === `withdrawal-${w.id}`}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-green-500 text-white text-sm font-bold hover:bg-green-600 transition disabled:opacity-50"
+                      >
+                        {actionLoading === `withdrawal-${w.id}` ? <Spinner /> : <CheckCircle size={15} />}
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => handleWithdrawalAction(w.id, 'reject')}
+                        disabled={actionLoading === `withdrawal-${w.id}`}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 text-sm font-bold hover:bg-red-100 dark:hover:bg-red-500/20 transition disabled:opacity-50"
+                      >
+                        {actionLoading === `withdrawal-${w.id}` ? <Spinner /> : <XCircle size={15} />}
+                        Reject
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-3 pt-3 border-t border-gray-100 dark:border-white/10">
+                      <p className="text-xs text-gray-400">
+                        {w.status === 'completed' ? 'Approved' : 'Rejected'}
+                        {w.processed_at ? ` · ${new Date(w.processed_at).toLocaleString()}` : ''}
+                      </p>
+                    </div>
+                  )}
                 </motion.div>
               ))}
             </AnimatePresence>

@@ -18,16 +18,39 @@ import { authFetch } from '../../../lib/api';
 import WithdrawModal from './WithdrawModal';
 
 
-export default function HomeView({ onNavigateToCards, onNavigateToProfile }: { onNavigateToCards?: () => void; onNavigateToProfile?: () => void }) {
+interface RecentWithdrawal {
+  id: number;
+  amount: string;
+  crypto: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  created_at: string;
+}
+
+const WD_STATUS: Record<RecentWithdrawal['status'], { label: string; chip: string }> = {
+  pending:    { label: 'Pending',    chip: 'bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-400' },
+  processing: { label: 'Processing', chip: 'bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-400' },
+  completed:  { label: 'Approved',   chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-400' },
+  failed:     { label: 'Rejected',   chip: 'bg-red-50 text-red-600 dark:bg-red-400/10 dark:text-red-400' },
+};
+
+export default function HomeView({ onNavigateToCards, onNavigateToProfile, onNavigateToWithdrawals }: { onNavigateToCards?: () => void; onNavigateToProfile?: () => void; onNavigateToWithdrawals?: () => void }) {
   const { user } = useAuth();
   const [balanceVisible, setBalanceVisible]   = useState(true);
   const [activeCardCount, setActiveCardCount] = useState<number>(0);
   const [showWithdraw, setShowWithdraw]       = useState(false);
+  const [recentWithdrawals, setRecentWithdrawals] = useState<RecentWithdrawal[]>([]);
+
+  const loadWithdrawals = () => {
+    authFetch('/api/withdrawals/').then(res => {
+      if (res.ok) res.json().then((data: RecentWithdrawal[]) => setRecentWithdrawals(data));
+    });
+  };
 
   useEffect(() => {
     authFetch('/api/cards/cards/').then(res => {
       if (res.ok) res.json().then((cards: unknown[]) => setActiveCardCount(cards.length));
     });
+    loadWithdrawals();
   }, []);
 
   const kycStatus = user?.kycStatus ?? 'none';
@@ -268,22 +291,39 @@ export default function HomeView({ onNavigateToCards, onNavigateToProfile }: { o
       >
         <div className="flex items-center justify-between mb-4">
           <p className="font-semibold text-black dark:text-white">Recent Transactions</p>
-          <button className="text-xs text-gold font-medium hover:underline">View all</button>
+          <button
+            onClick={onNavigateToWithdrawals}
+            className="text-xs text-gold font-medium hover:underline"
+          >
+            View all
+          </button>
         </div>
         <div className="space-y-3">
-          {(user?.referralCount ?? 0) > 0 ? (
-            Array.from({ length: user!.referralCount }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
-                  <TrendingUp size={15} className="text-emerald-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-black dark:text-white truncate">Referral Bonus</p>
-                  <p className="text-xs text-gray-400">Referral #{i + 1}</p>
-                </div>
-                <p className="text-sm font-semibold text-emerald-500">+$50.00</p>
-              </div>
-            ))
+          {recentWithdrawals.length > 0 ? (
+            recentWithdrawals.slice(0, 5).map(w => {
+              const meta = WD_STATUS[w.status];
+              const usd = parseFloat(w.amount || '0').toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              return (
+                <button
+                  key={w.id}
+                  onClick={onNavigateToWithdrawals}
+                  className="w-full flex items-center gap-3 text-left"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-gold/10 flex items-center justify-center flex-shrink-0">
+                    <ArrowUpRight size={15} className="text-gold" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-black dark:text-white truncate">Withdrawal</p>
+                    <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full mt-0.5 ${meta.chip}`}>
+                      {meta.label}
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-black dark:text-white whitespace-nowrap">
+                    -${usd} <span className="text-gray-400">{w.crypto}</span>
+                  </p>
+                </button>
+              );
+            })
           ) : (
             <div className="pt-2 text-center">
               <p className="text-xs text-gray-400">No transactions yet. Start by funding your wallet.</p>
@@ -296,7 +336,7 @@ export default function HomeView({ onNavigateToCards, onNavigateToProfile }: { o
       {showWithdraw && (
         <WithdrawModal
           onClose={() => setShowWithdraw(false)}
-          onSuccess={() => setShowWithdraw(false)}
+          onSuccess={() => { setShowWithdraw(false); loadWithdrawals(); }}
         />
       )}
     </div>

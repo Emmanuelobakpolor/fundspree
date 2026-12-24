@@ -360,8 +360,7 @@ export default function WithdrawModal({ onClose, onSuccess }: WithdrawModalProps
                   </p>
                 </div>
                 <div className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-4 space-y-2 text-left">
-                  <Row label="Amount"    value={`$${parsedAmt.toFixed(2)}`} />
-                  <Row label="Currency"  value={selectedCrypto?.symbol ?? ''} />
+                  <Row label="Amount"    value={`$${parsedAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${selectedCrypto?.symbol ?? ''}`} />
                   <Row label="Network"   value={selectedNetwork} />
                   <Row label="Address"   value={`${walletAddress.slice(0, 8)}…${walletAddress.slice(-6)}`} mono />
                 </div>
@@ -377,13 +376,13 @@ export default function WithdrawModal({ onClose, onSuccess }: WithdrawModalProps
                 <div>
                   <p className="font-black text-gray-900 dark:text-white text-lg">Withdrawal Submitted</p>
                   <p className="text-sm text-gray-500 mt-1">
-                    Your request has been queued. Typical processing time is ~5 minutes.
+                    Your request is pending admin approval. You can track its status in your Withdrawal History.
                   </p>
                 </div>
 
                 {txId && (
                   <div className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-4 space-y-2 text-left">
-                    <Row label="Amount"   value={`$${parsedAmt.toFixed(2)}`} />
+                    <Row label="Amount"   value={`$${parsedAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${selectedCrypto?.symbol ?? ''}`} />
                     <Row label="Currency" value={`${selectedCrypto?.symbol} · ${selectedNetwork}`} />
                     <Row label="Address"  value={`${walletAddress.slice(0, 8)}…${walletAddress.slice(-6)}`} mono />
                     <div className="flex items-center justify-between pt-1 border-t border-gray-200 dark:border-white/10">

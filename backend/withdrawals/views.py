@@ -1,5 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
+from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -80,4 +81,63 @@ class AdminWithdrawalView(APIView):
 
     def get(self, request):
         qs = Withdrawal.objects.select_related('user').all()
+        status_filter = request.query_params.get('status')
+        if status_filter in dict(Withdrawal.STATUS_CHOICES):
+            qs = qs.filter(status=status_filter)
         return Response(WithdrawalSerializer(qs, many=True).data)
+
+
+class AdminWithdrawalActionView(APIView):
+    """Admin: approve or reject a withdrawal request.
+
+    Approving marks the withdrawal completed (balance was already deducted
+    when the request was created). Rejecting marks it failed and refunds the
+    deducted amount back to the user's balance.
+    """
+    permission_classes = [AllowAny]
+
+    def post(self, request, withdrawal_id):
+        try:
+            withdrawal = Withdrawal.objects.select_related('user').get(pk=withdrawal_id)
+        except Withdrawal.DoesNotExist:
+            return Response({'error': 'Withdrawal not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Only pending/processing requests can be acted on.
+        if withdrawal.status in (Withdrawal.STATUS_COMPLETED, Withdrawal.STATUS_FAILED):
+            return Response(
+                {'error': f'This withdrawal has already been {withdrawal.status}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        action = request.data.get('action')
+
+        if action == 'approve':
+            withdrawal.status = Withdrawal.STATUS_COMPLETED
+            withdrawal.processed_at = timezone.now()
+            withdrawal.save(update_fields=['status', 'processed_at'])
+
+        elif action == 'reject':
+            # Refund the deducted amount back to the user.
+            user = withdrawal.user
+            user.balance += withdrawal.amount
+            user.withdrawal_this_month = max(
+                Decimal('0'), user.withdrawal_this_month - withdrawal.amount
+            )
+            user.withdrawal_all_time = max(
+                Decimal('0'), user.withdrawal_all_time - withdrawal.amount
+            )
+            user.save(update_fields=[
+                'balance', 'withdrawal_this_month', 'withdrawal_all_time',
+            ])
+
+            withdrawal.status = Withdrawal.STATUS_FAILED
+            withdrawal.processed_at = timezone.now()
+            withdrawal.save(update_fields=['status', 'processed_at'])
+
+        else:
+            return Response(
+                {'error': "Invalid action. Use 'approve' or 'reject'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(WithdrawalSerializer(withdrawal).data)

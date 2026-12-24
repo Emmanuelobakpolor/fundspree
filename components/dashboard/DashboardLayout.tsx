@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   Users,
+  History,
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import HomeView from './views/HomeView';
@@ -27,6 +28,7 @@ import LinkWalletView from './views/LinkWalletView';
 import SecurityView from './views/SecurityView';
 import SupportView from './views/SupportView';
 import ReferralView from './views/ReferralView';
+import WithdrawalHistoryView from './views/WithdrawalHistoryView';
 
 type ViewId =
   | 'dashboard'
@@ -34,6 +36,7 @@ type ViewId =
   | 'loans'
   | 'spin-win'
   | 'referral'
+  | 'withdrawals'
   | 'profile'
   | 'link-wallet'
   | 'security'
@@ -52,6 +55,7 @@ const mainNav: NavItem[] = [
   { id: 'loans', label: 'Loans', icon: Banknote },
   { id: 'spin-win', label: 'Spin & Win', icon: Gift },
   { id: 'wallet-cards', label: 'Wallet Cards', icon: CreditCard },
+  { id: 'withdrawals', label: 'Withdrawal History', icon: History },
   { id: 'referral', label: 'Referral', icon: Users },
 ];
 
@@ -67,6 +71,7 @@ const viewTitles: Record<ViewId, string> = {
   loans: 'Loans',
   'spin-win': 'Spin & Win',
   referral: 'Referral',
+  withdrawals: 'Withdrawal History',
   profile: 'Profile Setting',
   'link-wallet': 'Link Wallet',
   security: '2FA Security',
@@ -81,11 +86,12 @@ function ViewRenderer({
   navigate: (id: ViewId) => void;
 }) {
   switch (activeView) {
-    case 'dashboard':    return <HomeView onNavigateToCards={() => navigate('wallet-cards')} onNavigateToProfile={() => navigate('profile')} />;
+    case 'dashboard':    return <HomeView onNavigateToCards={() => navigate('wallet-cards')} onNavigateToProfile={() => navigate('profile')} onNavigateToWithdrawals={() => navigate('withdrawals')} />;
     case 'wallet-cards': return <WalletCardsView />;
     case 'loans':        return <LoansView onNavigateToCards={() => navigate('wallet-cards')} />;
     case 'spin-win':     return <SpinWinView onNavigateToCards={() => navigate('wallet-cards')} />;
     case 'referral':     return <ReferralView />;
+    case 'withdrawals':  return <WithdrawalHistoryView />;
     case 'profile':      return <ProfileView />;
     case 'link-wallet':  return <LinkWalletView onNavigateToCards={() => navigate('wallet-cards')} />;
     case 'security':     return <SecurityView />;
